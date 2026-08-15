@@ -1,0 +1,42 @@
+name: Deploy
+
+on:
+  push:
+    branches: [develop, staging, main]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'prod' || github.ref_name == 'staging' && 'stage' || 'dev' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build/test first
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: mvn -B test package
+        working-directory: backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install && npm run build
+        working-directory: frontend
+
+      # In the next step, connect GitHub to AWS using OIDC.
+      # Then build/push images to ECR and update ECS.
+      #
+      # Example flow:
+      # 1. aws-actions/configure-aws-credentials
+      # 2. aws ecr get-login-password | docker login
+      # 3. docker build backend/frontend
+      # 4. docker push
+      # 5. aws ecs update-service --force-new-deployment
